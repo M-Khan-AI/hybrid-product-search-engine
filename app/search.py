@@ -201,8 +201,8 @@ class SearchEngine:
                     SELECT
                         id,
                         title,
-                        title AS name,
-                        NULL AS image_url,
+                        name,
+                        image_url,
                         description,
                         brand,
                         category,

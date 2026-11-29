@@ -1,3 +1,4 @@
+
 def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
 
@@ -36,19 +37,26 @@ def test_punctuation_only_query_is_400(client):
     assert client.get("/search", params={"q": "!!!"}).status_code == 400
 
 
-def test_too_long_query_is_422(client):
-    assert client.get("/search", params={"q": "a" * 201}).status_code == 422
+def test_too_long_query_is_400(client):
+    r = client.get("/search", params={"q": "a" * 201})
+    assert r.status_code == 400
 
 
 def test_limit_validation(client):
     assert client.get("/search", params={"q": "laptop", "limit": 0}).status_code == 422
     assert client.get("/search", params={"q": "laptop", "limit": 11}).status_code == 422
+
     r = client.get("/search", params={"q": "laptop", "limit": 4})
     assert r.status_code == 200 and r.json()["count"] == 4
 
 
 def test_injection_attempt_returns_200_or_400_never_500(client):
-    for q in ["' OR 1=1 --", '"; DROP TABLE products;', "laptop AND", "<script>alert(1)</script>"]:
+    for q in [
+        "' OR 1=1 --",
+        '"; DROP TABLE products;',
+        "laptop AND",
+        "<script>alert(1)</script>"
+    ]:
         assert client.get("/search", params={"q": q}).status_code in (200, 400)
 
 

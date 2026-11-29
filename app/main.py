@@ -1,4 +1,6 @@
-"""FastAPI application.  Run with:  uvicorn app.main:app --reload"""
+
+"""FastAPI application. Run with: uvicorn app.main:app --reload"""
+
 from contextlib import asynccontextmanager
 from pathlib import Path
 import sys
@@ -9,6 +11,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import faiss
 from fastapi import FastAPI, HTTPException, Query
+
 from app.sanitize import InvalidQueryError
 from app.schemas import SearchResponse
 from app.search import SearchEngine
@@ -16,11 +19,19 @@ from config import DB_PATH, INDEX_PATH, MAX_QUERY_LENGTH, RESULT_LIMIT
 
 
 def build_default_engine() -> SearchEngine:
-    """Loads the real DB, FAISS index and sentence-transformer model (done once at startup)."""
+    """Loads the real DB, FAISS index and sentence-transformer model."""
     from app.embedder import SentenceTransformerEncoder
+
     if not DB_PATH.exists() or not INDEX_PATH.exists():
-        raise RuntimeError("products.db / products.faiss not found. Run: python build_project.py")
-    return SearchEngine(DB_PATH, faiss.read_index(str(INDEX_PATH)), SentenceTransformerEncoder())
+        raise RuntimeError(
+            "products.db / products.faiss not found. Run: python build_project.py"
+        )
+
+    return SearchEngine(
+        DB_PATH,
+        faiss.read_index(str(INDEX_PATH)),
+        SentenceTransformerEncoder()
+    )
 
 
 def create_app(engine: SearchEngine | None = None) -> FastAPI:
@@ -31,7 +42,11 @@ def create_app(engine: SearchEngine | None = None) -> FastAPI:
         app.state.engine = engine or build_default_engine()
         yield
 
-    app = FastAPI(title="Hybrid Product Search API", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(
+        title="Hybrid Product Search API",
+        version="1.0.0",
+        lifespan=lifespan
+    )
 
     @app.get("/health")
     def health():
@@ -39,9 +54,24 @@ def create_app(engine: SearchEngine | None = None) -> FastAPI:
 
     @app.get("/search", response_model=SearchResponse)
     def search(
-        q: str = Query(..., min_length=1, max_length=MAX_QUERY_LENGTH, description="Natural-language query"),
-        limit: int = Query(RESULT_LIMIT, ge=1, le=RESULT_LIMIT, description="Number of products to return"),
+        q: str = Query(
+            ...,
+            min_length=1,
+            description="Natural-language query"
+        ),
+        limit: int = Query(
+            RESULT_LIMIT,
+            ge=1,
+            le=RESULT_LIMIT,
+            description="Number of products to return"
+        ),
     ):
+        if len(q) > MAX_QUERY_LENGTH:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Query must not exceed {MAX_QUERY_LENGTH} characters."
+            )
+
         try:
             return app.state.engine.search(q, limit)
         except InvalidQueryError as exc:
