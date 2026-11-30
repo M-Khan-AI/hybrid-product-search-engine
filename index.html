@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VoltMart Search</title>
+  <meta name="description" content="Search VoltMart products by meaning, not just keywords.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23141a3c'/%3E%3Cpath d='M18 4 8 18h7l-2 10 11-15h-7z' fill='%23e6f23c'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <svg class="hero-bolt" viewBox="0 0 120 200" aria-hidden="true">
+      <path d="M72 4 6 112h46L38 196l76-120H66z"/>
+    </svg>
+
+    <div class="wrap hero-inner">
+      <a class="logo" href="./" aria-label="VoltMart home">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M18 3 7 18h7l-2 11 12-16h-7z"/></svg>
+        <span>Volt<b>Mart</b></span>
+      </a>
+
+      <h1 class="headline">Search by what you <em>mean</em>, not what you spell.</h1>
+      <p class="tagline">Describe the gadget in your own words. We rank every product by how closely it matches.</p>
+    </div>
+  </header>
+
+  <div class="wrap search-zone">
+    <form id="search-form" class="search" role="search" autocomplete="off">
+      <svg class="search-icon" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>
+      </svg>
+      <label for="query" class="sr-only">Search products</label>
+      <input id="query" name="query" type="search" placeholder="Try “Bluetooth speaker”" required minlength="2">
+      <button type="submit" id="search-btn">Search</button>
+    </form>
+
+    <div class="chips" id="chips" aria-label="Example searches">
+      <span class="chips-label">Try:</span>
+      <button type="button" class="chip" data-q="Bluetooth speaker">Bluetooth speaker</button>
+      <button type="button" class="chip" data-q="noise cancelling headphones">Noise-cancelling headphones</button>
+      <button type="button" class="chip" data-q="fast USB-C charger">Fast USB-C charger</button>
+      <button type="button" class="chip" data-q="wireless gaming mouse">Wireless gaming mouse</button>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <!-- Error banner (4xx / 5xx / network) -->
+    <div id="error-banner" class="banner" role="alert" hidden>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20zM12 10v5M12 17.5v.5"/></svg>
+      <p id="error-text"></p>
+      <button type="button" id="error-close" aria-label="Dismiss error">&times;</button>
+    </div>
+
+    <!-- Loading spinner -->
+    <div id="spinner" class="spinner-wrap" hidden role="status" aria-live="polite">
+      <div class="spinner" aria-hidden="true"></div>
+      <span>Searching…</span>
+    </div>
+
+    <p id="summary" class="summary" aria-live="polite"></p>
+
+    <!-- Product cards render here -->
+    <section id="results" class="grid" aria-label="Search results"></section>
+
+    <p id="empty" class="empty">Type a query above, or pick one of the examples.</p>
+  </main>
+
+  <footer class="foot">
+    <p>Results come from the VoltMart semantic search API.</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
