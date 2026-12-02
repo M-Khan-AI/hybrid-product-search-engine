@@ -1,7 +1,5 @@
 /* VoltMart Search front-end — vanilla JS */
-
-// ====== CONFIG: change these to match your FastAPI back end ======
-const API_BASE_URL = "https://YOUR-API-HOST.example.com"; // no trailing slash
+const API_BASE_URL = "http://127.0.0.1:8000";
 const SEARCH_PATH  = "/search";
 const QUERY_PARAM  = "q";       // e.g. /search?q=bluetooth+speaker
 const TOP_K_PARAM  = "top_k";   // set to null if your API has no such param

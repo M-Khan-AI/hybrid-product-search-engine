@@ -1,4 +1,3 @@
-
 """FastAPI application. Run with: uvicorn app.main:app --reload"""
 
 from contextlib import asynccontextmanager
@@ -11,6 +10,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 import faiss
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 
 from app.sanitize import InvalidQueryError
 from app.schemas import SearchResponse
@@ -46,6 +46,20 @@ def create_app(engine: SearchEngine | None = None) -> FastAPI:
         title="Hybrid Product Search API",
         version="1.0.0",
         lifespan=lifespan
+    )
+
+    # --- CORS: lets the browser front end call this API ---
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "null",  # Browser origin for a front end opened directly from file://
+            "http://localhost:8080",
+            "http://127.0.0.1:8080",
+            "http://127.0.0.1:5500",             # VS Code Go Live
+            # "https://YOUR-USERNAME.github.io", # add when you deploy to GitHub Pages
+        ],
+        allow_methods=["GET"],
+        allow_headers=["*"],
     )
 
     @app.get("/health")

@@ -3,6 +3,17 @@ def test_health(client):
     assert client.get("/health").json() == {"status": "ok"}
 
 
+def test_search_allows_null_origin_for_local_file_frontend(client):
+    response = client.get(
+        "/search",
+        params={"q": "noise cancelling headphones"},
+        headers={"Origin": "null"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "null"
+
+
 def test_search_ok(client):
     r = client.get("/search", params={"q": "noise cancelling headphones"})
     assert r.status_code == 200
