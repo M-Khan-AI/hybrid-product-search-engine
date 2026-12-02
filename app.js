@@ -103,6 +103,11 @@ function normalizeResults(data) {
     name: item.name ?? item.title ?? item.product_name ?? "Unnamed product",
     image: item.image_url ?? item.image ?? item.thumbnail ?? item.img ?? "",
     score: Number(item.score ?? item.relevance_score ?? item.similarity ?? item.relevance ?? NaN),
+    description: item.description ?? "",
+    brand: item.brand ?? "",
+    category: item.category ?? "",
+    price: item.price ?? null,
+    rating: item.rating ?? null,
     searchText: [item.title, item.name, item.product_name, item.description, item.brand, item.category]
       .filter(Boolean)
       .join(" "),
@@ -192,6 +197,38 @@ function buildCard(item, index) {
   const title = el("h2", "card-name");
   title.textContent = item.name;
   body.appendChild(title);
+
+  if (item.description) {
+    const description = el("p", "card-description");
+    description.textContent = item.description;
+    body.appendChild(description);
+  }
+
+  const details = [];
+  if (item.brand) details.push(["Brand", item.brand]);
+  if (item.category) details.push(["Category", item.category]);
+  const price = Number(item.price);
+  if (item.price != null && Number.isFinite(price)) {
+    details.push(["Price", price.toFixed(2)]);
+  }
+  const rating = Number(item.rating);
+  if (item.rating != null && Number.isFinite(rating)) {
+    details.push(["Rating", `${rating.toFixed(1)} / 5`]);
+  }
+
+  if (details.length > 0) {
+    const detailList = el("dl", "card-details");
+    details.forEach(([label, value]) => {
+      const row = el("div", "card-detail");
+      const term = el("dt");
+      term.textContent = label;
+      const detail = el("dd");
+      detail.textContent = value;
+      row.append(term, detail);
+      detailList.appendChild(row);
+    });
+    body.appendChild(detailList);
+  }
 
   if (!Number.isNaN(item.score)) {
     const score = el("div", "score");
