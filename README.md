@@ -29,6 +29,10 @@ uvicorn app.main:app --reload
 
 Open http://127.0.0.1:8000/docs for the interactive API page.
 
+Product images live in `static/images`. The frontend resolves legacy
+`/static/images/...` and filesystem-style database paths relative to the page,
+and the GitHub Pages workflow publishes the image directory with the site.
+
 ```bash
 curl "http://127.0.0.1:8000/search?q=cheap+laptop+for+students"
 curl "http://127.0.0.1:8000/search?q=wireless+headphones&limit=5"

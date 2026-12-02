@@ -164,7 +164,7 @@ function buildCard(item, index) {
 
   const imgWrap = el("div", "card-img");
   const img = document.createElement("img");
-  img.src = item.image || PLACEHOLDER_IMG;
+  img.src = resolveImageUrl(item.image) || PLACEHOLDER_IMG;
   img.alt = item.name;
   img.loading = "lazy";
   img.addEventListener("error", () => { img.src = PLACEHOLDER_IMG; }, { once: true });
@@ -196,6 +196,23 @@ function buildCard(item, index) {
 
   card.append(imgWrap, body);
   return card;
+}
+
+function resolveImageUrl(value) {
+  if (!value) return "";
+
+  const image = String(value).trim();
+  if (/^(https?:|data:|blob:|\/\/)/i.test(image)) {
+    return new URL(image, document.baseURI).href;
+  }
+
+  const normalized = image.replace(/\\/g, "/");
+  const staticPathIndex = normalized.toLowerCase().lastIndexOf("/static/images/");
+  const relativePath = staticPathIndex >= 0
+    ? normalized.slice(staticPathIndex + 1)
+    : normalized.replace(/^\/+/, "");
+
+  return new URL(relativePath, document.baseURI).href;
 }
 
 /* ---------- UI helpers ---------- */

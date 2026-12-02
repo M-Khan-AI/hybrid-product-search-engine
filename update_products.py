@@ -9,6 +9,9 @@ Usage:
     python update_products.py                       # replaces blank and placeholder URLs
     python update_products.py --base-url https://your-site.com/images
     python update_products.py --force               # also replace every existing URL
+
+The default image URL prefix is relative to the frontend page so it works
+under both local development servers and GitHub Pages project paths.
 """
 import argparse
 import re
@@ -20,7 +23,7 @@ from urllib.parse import quote
 from config import BASE_DIR, DB_PATH
 
 IMAGES_DIR = BASE_DIR / "static" / "images"
-DEFAULT_BASE_URL = "/static/images"
+DEFAULT_BASE_URL = "static/images"
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp"}
 PLACEHOLDER_PREFIX = "https://placehold.co/"
 

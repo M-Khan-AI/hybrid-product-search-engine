@@ -25,6 +25,7 @@ jobs:
         run: |
           mkdir -p dist
           cp index.html style.css app.js dist/
+          cp -R static dist/static
           touch dist/.nojekyll
 
       - name: Configure Pages
