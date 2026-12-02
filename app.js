@@ -78,7 +78,7 @@ async function runSearch(query) {
 
     const data = await response.json();
     const items = normalizeResults(data);
-    renderResults(items, query);
+    renderResults(items.filter((item) => matchesAllQueryWords(item, query)), query);
   } catch (err) {
     if (controller !== currentController) return; // a newer search replaced this one
     showError(describeError(err, controller));
@@ -103,7 +103,25 @@ function normalizeResults(data) {
     name: item.name ?? item.title ?? item.product_name ?? "Unnamed product",
     image: item.image_url ?? item.image ?? item.thumbnail ?? item.img ?? "",
     score: Number(item.score ?? item.relevance_score ?? item.similarity ?? item.relevance ?? NaN),
+    searchText: [item.title, item.name, item.product_name, item.description, item.brand, item.category]
+      .filter(Boolean)
+      .join(" "),
   }));
+}
+
+function matchesAllQueryWords(item, query) {
+  const queryWords = tokenizeSearchText(query);
+  if (queryWords.length === 0) return false;
+
+  const productWords = new Set(tokenizeSearchText(item.searchText));
+  return queryWords.every((word) => productWords.has(word));
+}
+
+function tokenizeSearchText(text) {
+  return String(text ?? "")
+    .normalize("NFKC")
+    .toLowerCase()
+    .match(/[\p{L}\p{N}]+/gu) || [];
 }
 
 async function buildHttpError(response) {
@@ -141,7 +159,7 @@ function renderResults(items, query) {
   if (items.length === 0) {
     summaryEl.textContent = "";
     emptyEl.hidden = false;
-    emptyEl.textContent = `No products matched “${query}”. Try different words.`;
+    emptyEl.textContent = "Product not found.";
     return;
   }
 
