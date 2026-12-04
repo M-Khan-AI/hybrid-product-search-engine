@@ -1,0 +1,289 @@
+{
+  "_readme": "A result counts as relevant if its id is in relevant_ids OR its name contains any relevant_keywords (case-insensitive). Fill relevant_ids from your real catalog for a stricter, hand-labelled set.",
+  "queries": [
+    {
+      "id": "q01",
+      "query": "wireless headphones",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "headphone",
+        "earbud",
+        "headset"
+      ]
+    },
+    {
+      "id": "q02",
+      "query": "noise cancelling earbuds",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "earbud",
+        "headphone",
+        "noise"
+      ]
+    },
+    {
+      "id": "q03",
+      "query": "bluetooth speaker waterproof",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "speaker"
+      ]
+    },
+    {
+      "id": "q04",
+      "query": "gaming laptop",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "laptop",
+        "gaming"
+      ]
+    },
+    {
+      "id": "q05",
+      "query": "laptop for students under budget",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "laptop",
+        "notebook"
+      ]
+    },
+    {
+      "id": "q06",
+      "query": "usb c charger fast charging",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "charger",
+        "usb-c",
+        "usb c",
+        "adapter"
+      ]
+    },
+    {
+      "id": "q07",
+      "query": "power bank 20000mah",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "power bank",
+        "powerbank"
+      ]
+    },
+    {
+      "id": "q08",
+      "query": "4k smart tv 55 inch",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "tv",
+        "television",
+        "4k"
+      ]
+    },
+    {
+      "id": "q09",
+      "query": "mechanical keyboard",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "keyboard"
+      ]
+    },
+    {
+      "id": "q10",
+      "query": "wireless mouse ergonomic",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "mouse"
+      ]
+    },
+    {
+      "id": "q11",
+      "query": "phone case iphone",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "case",
+        "cover",
+        "iphone"
+      ]
+    },
+    {
+      "id": "q12",
+      "query": "android smartphone 128gb",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "phone",
+        "smartphone",
+        "android"
+      ]
+    },
+    {
+      "id": "q13",
+      "query": "hdmi cable 2 meter",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "hdmi",
+        "cable"
+      ]
+    },
+    {
+      "id": "q14",
+      "query": "external hard drive 1tb",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "hard drive",
+        "hdd",
+        "ssd",
+        "storage"
+      ]
+    },
+    {
+      "id": "q15",
+      "query": "portable ssd",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "ssd",
+        "storage"
+      ]
+    },
+    {
+      "id": "q16",
+      "query": "webcam for video calls",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "webcam",
+        "camera"
+      ]
+    },
+    {
+      "id": "q17",
+      "query": "smart watch fitness tracker",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "watch",
+        "fitness",
+        "tracker",
+        "band"
+      ]
+    },
+    {
+      "id": "q18",
+      "query": "led desk lamp",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "lamp",
+        "light",
+        "led"
+      ]
+    },
+    {
+      "id": "q19",
+      "query": "extension cord surge protector",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "surge",
+        "extension",
+        "power strip"
+      ]
+    },
+    {
+      "id": "q20",
+      "query": "wifi router dual band",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "router",
+        "wifi",
+        "wi-fi"
+      ]
+    },
+    {
+      "id": "q21",
+      "query": "monitor 27 inch",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "monitor",
+        "display"
+      ]
+    },
+    {
+      "id": "q22",
+      "query": "tablet for drawing",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "tablet",
+        "pen"
+      ]
+    },
+    {
+      "id": "q23",
+      "query": "microphone for streaming",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "microphone",
+        "mic"
+      ]
+    },
+    {
+      "id": "q24",
+      "query": "usb flash drive 64gb",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "flash drive",
+        "usb drive",
+        "pendrive"
+      ]
+    },
+    {
+      "id": "q25",
+      "query": "laptop stand adjustable",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "stand",
+        "laptop"
+      ]
+    },
+    {
+      "id": "q26",
+      "query": "gaming headset with mic",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "headset",
+        "gaming"
+      ]
+    },
+    {
+      "id": "q27",
+      "query": "security camera outdoor",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "camera",
+        "security"
+      ]
+    },
+    {
+      "id": "q28",
+      "query": "batteries aa rechargeable",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "batter",
+        "aa"
+      ]
+    },
+    {
+      "id": "q29",
+      "query": "home theater soundbar",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "soundbar",
+        "speaker",
+        "theater"
+      ]
+    },
+    {
+      "id": "q30",
+      "query": "cheap earphones",
+      "relevant_ids": [],
+      "relevant_keywords": [
+        "earphone",
+        "earbud",
+        "headphone"
+      ]
+    }
+  ]
+}
