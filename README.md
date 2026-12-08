@@ -1,83 +1,159 @@
-A FastAPI service that takes a natural-language query and returns the best 10 products by
-combining BM25 keyword search (SQLite FTS5) with FAISS semantic similarity.
+# Hybrid Product Search Engine
 
-## How a search works
+Product search API (FastAPI) with a static front-end. This README covers the
+benchmark, rate limiting and security checklist added on the
+`benchmark-and-rate-limit` branch.
 
-```
-query -> sanitise -> LRU cache hit? -> yes: return cached result
-                          | no
-                          v
-        BM25 on FTS5 -> top 50 candidates
-                          v
-        FAISS cosine similarity for those candidates only
-                          v
-        normalise both scores to 0-1, merge: 0.4*BM25 + 0.6*vector
-                          v
-        sort, take top 10, load product rows, store in cache, return
-```
+## Project files
 
-If BM25 finds nothing (for example, a query using words that never appear in the catalog),
-the service falls back to pure semantic search over the whole FAISS index.
-
-## Run it
-
-```bash
-pip install -r requirements.txt
-python build_project.py              # only needed once (creates products.db and products.faiss)
-uvicorn app.main:app --reload
-```
-
-Open http://127.0.0.1:8000/docs for the interactive API page.
-
-Product images live in `static/images`. The frontend resolves legacy
-`/static/images/...` and filesystem-style database paths relative to the page,
-and the GitHub Pages workflow publishes the image directory with the site.
-
-```bash
-curl "http://127.0.0.1:8000/search?q=cheap+laptop+for+students"
-curl "http://127.0.0.1:8000/search?q=wireless+headphones&limit=5"
-curl "http://127.0.0.1:8000/cache/stats"
-```
-
-| Route | Purpose |
+| File | Purpose |
 |---|---|
-| `GET /search?q=...&limit=10` | Hybrid search (limit 1-10) |
-| `GET /health` | Liveness check |
-| `GET /cache/stats` | LRU cache size, hits and misses |
-| `DELETE /cache` | Clear the cache |
+| `search_demo.py` | FastAPI app exposing `GET /search` and `GET /health` |
+| `rate_limit.py` | `RateLimitMiddleware`, an in-memory sliding-window limiter |
+| `run_benchmark.py` | Benchmark: latency and precision@5 over 30 queries |
+| `queries.json` | The 30 benchmark queries with their relevance labels |
+| `test_rate_limit.py` | Tests for the rate limiter |
+| `security_checklist.md` | Checklist for input validation, rate limiting and logging |
+| `pytest.ini` | Pytest configuration |
 
-## Input sanitisation
+## Setup
 
-- Unicode normalised, control characters removed, whitespace collapsed
-- Rejected: empty, punctuation-only, non-text, or longer than 200 characters
-- The query is split into plain word tokens and each is wrapped in quotes before it reaches FTS5,
-  so operators such as `OR`, `NOT`, `NEAR`, `*` and `"` cannot change the query
-- SQL values are always passed as bound parameters
+```powershell
+pip install -r requirements.txt
+pip install pytest httpx
+```
 
-## Cache
+## Run the API
 
-`cachetools.LRUCache` (128 entries) behind a lock. The key is the cleaned token list plus the limit,
-so `"Gaming  MONITOR!"` and `"gaming monitor"` share one entry.
+```powershell
+python -m uvicorn search_demo:app --reload
+```
+
+The API is then available at `http://127.0.0.1:8000`.
+
+## Rate limiting
+
+`RateLimitMiddleware` limits requests to `/search` per client IP using a
+sliding window. Other routes, and CORS preflight (`OPTIONS`) requests, are not
+counted.
+
+Register it once, before `CORSMiddleware`, so the CORS layer wraps it and
+browsers can read a `429` response instead of reporting a CORS error:
+
+```python
+from fastapi.middleware.cors import CORSMiddleware
+from rate_limit import RateLimitMiddleware
+
+app.add_middleware(RateLimitMiddleware)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["https://<your-username>.github.io"],
+    allow_methods=["GET"],
+    allow_headers=["*"],
+)
+```
+
+### Configuration
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `RATE_LIMIT_MAX` | `60` | Requests allowed per window |
+| `RATE_LIMIT_WINDOW` | `60` | Window length in seconds |
+
+Both can be set as environment variables, or passed as `max_requests` and
+`window_seconds` when adding the middleware.
+
+### Behaviour
+
+- Allowed requests get `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers.
+- Requests over the limit get HTTP `429` with a `Retry-After` header.
+- Counters are kept in memory for a single process. With several workers or
+  instances, each keeps its own counts, so use Redis or `slowapi` instead.
+- `X-Forwarded-For` is ignored unless the middleware is created with
+  `trust_proxy=True`. Enable that only behind a proxy you control.
 
 ## Tests
 
-```bash
-python -m pytest -v
+```powershell
+python -m pytest
 ```
 
-43 tests cover normal queries, ranking, limits, cache hits and LRU eviction, empty and over-long input,
-punctuation-only input, SQL/FTS injection attempts, unicode and API status codes. Tests use a small fake
-encoder, so they run in under a second and need no model download.
+To run only the rate-limit tests:
 
-## Files added in Task 2
-
+```powershell
+python -m pytest test_rate_limit.py -v
 ```
-app/main.py        FastAPI app and routes
-app/search.py      BM25 -> FAISS re-rank -> merge pipeline
-app/sanitize.py    input cleaning and safe FTS5 query building
-app/cache.py       thread-safe LRU cache with hit/miss counters
-app/embedder.py    sentence-transformers wrapper
-app/schemas.py     response models
-tests/             conftest.py, test_sanitize.py, test_search_engine.py, test_api.py
-pytest.ini
+
+## Benchmark
+
+`run_benchmark.py` sends the 30 queries in `queries.json` to the API, records
+latency for each, and computes precision@5.
+
+1. Start the API (see above).
+2. In a second terminal, run:
+
+```powershell
+python run_benchmark.py --base-url http://127.0.0.1:8000
+```
+
+It prints a per-query table, then a summary, and saves `results.json`.
+
+### Options
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--base-url` | `http://127.0.0.1:8000` | API address |
+| `--endpoint` | `/search` | Search route |
+| `--param` | `q` | Query-string parameter name |
+| `--k` | `5` | Number of top results scored |
+| `--queries` | `queries.json` | Query file |
+| `--out` | `results.json` | Output file |
+| `--delay` | `0` | Seconds to wait between requests |
+| `--warmup` | `1` | Untimed warm-up requests |
+
+If the benchmark hits the rate limit it waits for `Retry-After` and retries.
+That wait is not counted in latency. To avoid this, raise `RATE_LIMIT_MAX` for
+the run or use `--delay 1`.
+
+### Metrics
+
+- **Latency:** mean, p50, p95 and max, in milliseconds.
+- **Precision@5:** relevant results in the top 5, divided by 5. A query that
+  returns fewer than 5 results is penalised. The reported figure is the mean
+  across all queries.
+
+### Relevance labels
+
+Each entry in `queries.json` has:
+
+- `relevant_ids`: product IDs known to be relevant (hand-labelled).
+- `relevant_keywords`: keywords matched against the product name.
+
+A result counts as relevant if its ID is in `relevant_ids` or its name contains
+any keyword. For a stricter evaluation, fill in `relevant_ids` from the real
+catalog and empty `relevant_keywords`.
+
+### Expected response shape
+
+The benchmark expects `/search` to return:
+
+```json
+{"results": [{"id": 1, "name": "Product name"}]}
+```
+
+If your API uses different field names, edit `RESULTS_KEY`, `ID_KEYS` and
+`NAME_KEYS` at the top of `run_benchmark.py`.
+
+## Security
+
+See `security_checklist.md` for the checklist covering input validation, rate
+limiting and logging.
+
+## Branch workflow
+
+Work for this feature lives on `benchmark-and-rate-limit`:
+
+```powershell
+git add .
+git commit -m "Add benchmark, rate-limit middleware, security checklist"
 ```
