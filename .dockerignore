@@ -1,0 +1,30 @@
+# Version control
+.git
+.github
+.gitignore
+
+# Python environments and caches
+.venv
+venv
+__pycache__/
+*.pyc
+.pytest_cache
+
+# Secrets and OS files
+.env
+.DS_Store
+
+# Streamlit app and front-end (not needed in the API image)
+.streamlit
+streamlit_app.py
+index.html
+style.css
+app.js
+frontend
+docs
+public
+
+# Docs and tests (optional)
+*.md
+pytest.ini
+test_*.py
