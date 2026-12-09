@@ -1,0 +1,15 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: voltmart-api
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      # Origins allowed to call the API from a browser (used by your CORS middleware)
+      - ALLOWED_ORIGINS=http://localhost:8501,http://localhost:8000
+    # env_file:
+    #   - .env            # uncomment if your API needs secrets/keys
+    restart: unless-stopped
