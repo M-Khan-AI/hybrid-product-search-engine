@@ -26,7 +26,7 @@ pip install pytest httpx
 ## Run the API
 
 ```powershell
-python -m uvicorn search_demo:app --reload
+python -m uvicorn app.main:app --reload
 ```
 
 The API is then available at `http://127.0.0.1:8000`.

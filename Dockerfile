@@ -24,6 +24,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD python -c "import os,urllib.request; urllib.request.urlopen('http://localhost:%s/docs' % os.getenv('PORT','8000'))" || exit 1
 
-# "main:app" = file main.py, FastAPI object named app. Change if yours differs.
+# "app.main:app" = app/main.py, FastAPI object named app.
 # ${PORT:-8000} lets hosts such as Render inject their own port.
-CMD ["sh", "-c", "uvicorn main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
