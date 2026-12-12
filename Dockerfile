@@ -1,3 +1,4 @@
+
 # ---- FastAPI backend image ----
 FROM python:3.11-slim
 
@@ -7,23 +8,31 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# Install dependencies first so Docker can cache this layer
+# Copy dependencies
 COPY requirements-api.txt .
-RUN pip install --upgrade pip && pip install -r requirements-api.txt
 
-# Copy the backend code (see .dockerignore for what is excluded)
+# Install CPU-only PyTorch
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir torch \
+    --index-url https://download.pytorch.org/whl/cpu
+
+# Install remaining project dependencies
+RUN pip install --no-cache-dir -r requirements-api.txt
+
+# Copy project files
 COPY . .
 
-# Run as a non-root user
-RUN useradd --create-home appuser && chown -R appuser /app
+# Create non-root user
+RUN useradd --create-home appuser && \
+    chown -R appuser /app
+
 USER appuser
 
 EXPOSE 8000
 
-# Container is healthy when the interactive docs page responds
+# Health check
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD python -c "import os,urllib.request; urllib.request.urlopen('http://localhost:%s/docs' % os.getenv('PORT','8000'))" || exit 1
 
-# "app.main:app" = app/main.py, FastAPI object named app.
-# ${PORT:-8000} lets hosts such as Render inject their own port.
+# Start FastAPI
 CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

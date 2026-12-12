@@ -3,6 +3,7 @@ sentence-transformers>=2.7.0
 faiss-cpu>=1.8.0
 numpy>=1.26
 reportlab>=4.0
+
 # Task 2
 fastapi>=0.110
 uvicorn[standard]>=0.29
