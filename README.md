@@ -1,159 +1,164 @@
-# Hybrid Product Search Engine
+# VoltMart Product Search – Docker + Streamlit
 
-Product search API (FastAPI) with a static front-end. This README covers the
-benchmark, rate limiting and security checklist added on the
-`benchmark-and-rate-limit` branch.
+## Overview
 
-## Project files
+A semantic product search stack:
 
-| File | Purpose |
-|---|---|
-| `search_demo.py` | FastAPI app exposing `GET /search` and `GET /health` |
-| `rate_limit.py` | `RateLimitMiddleware`, an in-memory sliding-window limiter |
-| `run_benchmark.py` | Benchmark: latency and precision@5 over 30 queries |
-| `queries.json` | The 30 benchmark queries with their relevance labels |
-| `test_rate_limit.py` | Tests for the rate limiter |
-| `security_checklist.md` | Checklist for input validation, rate limiting and logging |
-| `pytest.ini` | Pytest configuration |
+| Piece | Tech | Where it runs |
+|-------|------|---------------|
+| Backend API (`/search`) | FastAPI in a Docker container | Local Docker, then a free container host (e.g. Render) |
+| Front-end | Your existing static HTML/CSS/JS front-end | Embedded inside Streamlit |
+| Web app wrapper | Streamlit (`streamlit_app.py`) | Streamlit Community Cloud (free, no credit card) |
 
-## Setup
+```
+Browser ──► Streamlit app (Community Cloud)
+              ├─ Embedded UI: browser ──► FastAPI container (HTTPS)
+              └─ Native UI:   Streamlit server ──► FastAPI container
+```
 
-```powershell
+A user types a query, sees a loading spinner, and receives ranked product cards
+(image, name, relevance score). HTTP 4xx/5xx errors show an error banner.
+
+> **Important:** Streamlit Community Cloud runs only the Streamlit app. It cannot run
+> Docker containers. The Docker container is tested locally and deployed to a
+> separate free container host; the Streamlit app calls it through the `API_URL` secret.
+
+### Project files
+
+```
+.
+├── Dockerfile               # FastAPI backend image
+├── docker-compose.yml       # local run/test of the backend
+├── .dockerignore
+├── .gitignore
+├── requirements-api.txt     # backend deps (used by Docker)
+├── requirements.txt         # Streamlit deps (used by Streamlit Cloud)
+├── streamlit_app.py         # Streamlit wrapper
+├── index.html (+ style.css, script.js)   # your EXISTING front-end (root, or frontend/, docs/, public/ ...)
+├── .streamlit/
+│   └── secrets.toml.example
+├── main.py                  # your existing FastAPI app (not included here)
+└── README.md
+```
+
+## Local Setup
+
+### Prerequisites
+- Docker Desktop (with Compose v2)
+- Python 3.10+
+- Git
+
+### 1. Backend in Docker
+1. Make sure `main.py` exposes `app = FastAPI()` with a `/search?q=...` endpoint.
+   If your file or object has another name, edit the last line of the `Dockerfile`.
+2. Add every package your API imports to `requirements-api.txt`.
+3. Enable CORS so a browser can call the API (needed for the Embedded UI):
+
+   ```python
+   import os
+   from fastapi.middleware.cors import CORSMiddleware
+
+   origins = os.getenv("ALLOWED_ORIGINS", "*").split(",")
+   app.add_middleware(
+       CORSMiddleware,
+       allow_origins=origins,
+       allow_methods=["GET"],
+       allow_headers=["*"],
+   )
+   ```
+4. Build and start:
+
+   ```bash
+   docker compose up --build
+   ```
+5. Test:
+
+   ```bash
+   curl "http://localhost:8000/search?q=headphones"
+   ```
+   Interactive docs: http://localhost:8000/docs
+
+   Stop with `Ctrl+C`, or `docker compose down`.
+
+### 2. Streamlit app locally
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-pip install pytest httpx
+cp .streamlit/secrets.toml.example .streamlit/secrets.toml   # Windows: copy ...
+streamlit run streamlit_app.py
 ```
+Open http://localhost:8501. Search a query in both interface modes (sidebar).
 
-## Run the API
+### How the existing front-end is embedded
+`streamlit_app.py` looks for your `index.html` in the repo root, then in `frontend/`, `docs/`,
+`public/`, `static/`, `web/` and `src/` (or the folder named by `FRONTEND_DIR`). It inlines the
+page's local `.css`/`.js` files and redirects the page's API calls (`fetch`/`XMLHttpRequest`
+to `http://localhost:8000`, to a relative path such as `/search`, or to any address listed in
+`FRONTEND_API_BASES`) to the `API_URL` secret. **You do not need to edit your front-end files.**
 
-```powershell
-python -m uvicorn app.main:app --reload
-```
+Limits: it works for plain HTML/CSS/vanilla JS. A React/Vite build, or JS using `type="module"`
+imports, cannot be inlined; use the **Native Streamlit UI** in that case (or host the build elsewhere).
 
-The API is then available at `http://127.0.0.1:8000`.
+### Local testing checklist
+- [ ] `docker compose up --build` succeeds and the container shows `healthy` in `docker ps`
+- [ ] `curl` returns JSON results
+- [ ] Streamlit shows the spinner, then cards
+- [ ] Stop the container, search again: an error banner appears (no crash)
+- [ ] A bad request (e.g. empty query) shows the API error message
 
-## Rate limiting
+## Deployment
 
-`RateLimitMiddleware` limits requests to `/search` per client IP using a
-sliding window. Other routes, and CORS preflight (`OPTIONS`) requests, are not
-counted.
-
-Register it once, before `CORSMiddleware`, so the CORS layer wraps it and
-browsers can read a `429` response instead of reporting a CORS error:
-
-```python
-from fastapi.middleware.cors import CORSMiddleware
-from rate_limit import RateLimitMiddleware
-
-app.add_middleware(RateLimitMiddleware)
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["https://<your-username>.github.io"],
-    allow_methods=["GET"],
-    allow_headers=["*"],
-)
-```
-
-### Configuration
-
-| Setting | Default | Meaning |
-|---|---|---|
-| `RATE_LIMIT_MAX` | `60` | Requests allowed per window |
-| `RATE_LIMIT_WINDOW` | `60` | Window length in seconds |
-
-Both can be set as environment variables, or passed as `max_requests` and
-`window_seconds` when adding the middleware.
-
-### Behaviour
-
-- Allowed requests get `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers.
-- Requests over the limit get HTTP `429` with a `Retry-After` header.
-- Counters are kept in memory for a single process. With several workers or
-  instances, each keeps its own counts, so use Redis or `slowapi` instead.
-- `X-Forwarded-For` is ignored unless the middleware is created with
-  `trust_proxy=True`. Enable that only behind a proxy you control.
-
-## Tests
-
-```powershell
-python -m pytest
-```
-
-To run only the rate-limit tests:
-
-```powershell
-python -m pytest test_rate_limit.py -v
-```
-
-## Benchmark
-
-`run_benchmark.py` sends the 30 queries in `queries.json` to the API, records
-latency for each, and computes precision@5.
-
-1. Start the API (see above).
-2. In a second terminal, run:
-
-```powershell
-python run_benchmark.py --base-url http://127.0.0.1:8000
-```
-
-It prints a per-query table, then a summary, and saves `results.json`.
-
-### Options
-
-| Option | Default | Meaning |
-|---|---|---|
-| `--base-url` | `http://127.0.0.1:8000` | API address |
-| `--endpoint` | `/search` | Search route |
-| `--param` | `q` | Query-string parameter name |
-| `--k` | `5` | Number of top results scored |
-| `--queries` | `queries.json` | Query file |
-| `--out` | `results.json` | Output file |
-| `--delay` | `0` | Seconds to wait between requests |
-| `--warmup` | `1` | Untimed warm-up requests |
-
-If the benchmark hits the rate limit it waits for `Retry-After` and retries.
-That wait is not counted in latency. To avoid this, raise `RATE_LIMIT_MAX` for
-the run or use `--delay 1`.
-
-### Metrics
-
-- **Latency:** mean, p50, p95 and max, in milliseconds.
-- **Precision@5:** relevant results in the top 5, divided by 5. A query that
-  returns fewer than 5 results is penalised. The reported figure is the mean
-  across all queries.
-
-### Relevance labels
-
-Each entry in `queries.json` has:
-
-- `relevant_ids`: product IDs known to be relevant (hand-labelled).
-- `relevant_keywords`: keywords matched against the product name.
-
-A result counts as relevant if its ID is in `relevant_ids` or its name contains
-any keyword. For a stricter evaluation, fill in `relevant_ids` from the real
-catalog and empty `relevant_keywords`.
-
-### Expected response shape
-
-The benchmark expects `/search` to return:
-
-```json
-{"results": [{"id": 1, "name": "Product name"}]}
-```
-
-If your API uses different field names, edit `RESULTS_KEY`, `ID_KEYS` and
-`NAME_KEYS` at the top of `run_benchmark.py`.
-
-## Security
-
-See `security_checklist.md` for the checklist covering input validation, rate
-limiting and logging.
-
-## Branch workflow
-
-Work for this feature lives on `benchmark-and-rate-limit`:
-
-```powershell
+### Step 1 – Push to GitHub
+```bash
+git init
 git add .
-git commit -m "Add benchmark, rate-limit middleware, security checklist"
+git commit -m "Dockerise API and add Streamlit app"
+git branch -M main
+git remote add origin https://github.com/<your-username>/<your-repo>.git
+git push -u origin main
 ```
+The repo must be public for the free Streamlit tier (or grant Streamlit access to a private repo).
+
+### Step 2 – Deploy the Docker backend (free container host)
+Example with **Render** (free web service; it sleeps when idle, so the first request can take ~1 min):
+1. Create an account at render.com and choose **New → Web Service**.
+2. Connect your GitHub repo; Render detects the `Dockerfile` (Runtime: **Docker**).
+3. Choose the **Free** instance type and deploy.
+4. Add an environment variable `ALLOWED_ORIGINS` = your Streamlit URL
+   (add it after Step 3; use `*` temporarily while testing).
+5. Copy the public URL, e.g. `https://voltmart-api.onrender.com`, and check `/docs` works.
+
+Free-tier terms (card requirements, limits) change; if Render does not suit you,
+Fly.io or a Hugging Face Docker Space follow the same idea. Check their current pricing pages.
+
+### Step 3 – Deploy Streamlit on Community Cloud
+1. Go to https://share.streamlit.io and sign in with GitHub.
+2. Click **Create app** → choose your repo, branch `main`, main file `streamlit_app.py`.
+3. Open **Advanced settings → Secrets** and paste:
+   ```toml
+   API_URL = "https://voltmart-api.onrender.com"
+   ```
+4. Click **Deploy**. Every `git push` to `main` redeploys automatically.
+5. Put your public URL here: `https://<your-app>.streamlit.app`
+
+### Troubleshooting
+| Symptom | Fix |
+|---------|-----|
+| Embedded UI says it can't find index.html | Move it to the repo root or `frontend/`, or set `FRONTEND_DIR`. |
+| Embedded UI shows "Search failed: Failed to fetch" | CORS not enabled, or API URL is `http://` (mixed content is blocked on HTTPS pages). Use the HTTPS API URL, or switch to Native UI. |
+| First search is very slow | Free container host is waking up; wait and retry. |
+| `ModuleNotFoundError` in the container | Add the package to `requirements-api.txt` and rebuild. |
+| Streamlit build fails | Keep heavy packages out of `requirements.txt`. |
+| Port already in use | Change `8000:8000` in `docker-compose.yml`. |
+
+## Demo Video
+
+**Link:** `<paste your YouTube / Loom / Google Drive link here>`
+
+Recording plan (about 2 minutes, OBS Studio):
+1. (0:00–0:20) Show `docker compose up` and the container running.
+2. (0:20–0:40) Open the public Streamlit URL.
+3. (0:40–1:20) Type a query, show the spinner, then the ranked product cards.
+4. (1:20–1:45) Try a second query and show the error banner (e.g. stop the API or use a bad query).
+5. (1:45–2:00) Show the GitHub repo and the README.
