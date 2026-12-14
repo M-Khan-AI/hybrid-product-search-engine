@@ -7,13 +7,13 @@ A semantic product search stack:
 | Piece | Tech | Where it runs |
 |-------|------|---------------|
 | Backend API (`/search`) | FastAPI in a Docker container | Local Docker, then a free container host (e.g. Render) |
-| Front-end | Your existing static HTML/CSS/JS front-end | Embedded inside Streamlit |
-| Web app wrapper | Streamlit (`streamlit_app.py`) | Streamlit Community Cloud (free, no credit card) |
+| Front-end | Streamlit (`streamlit_app.py`) | Docker Compose or Streamlit Community Cloud |
+| Optional existing UI | Static HTML/CSS/JS front-end | Embedded inside Streamlit |
 
 ```
-Browser ──► Streamlit app (Community Cloud)
-              ├─ Embedded UI: browser ──► FastAPI container (HTTPS)
-              └─ Native UI:   Streamlit server ──► FastAPI container
+Browser ──► Streamlit app
+              ├─ Native UI:   Streamlit server ──► FastAPI container
+              └─ Embedded UI: browser ──► FastAPI container (HTTPS / configured CORS)
 ```
 
 A user types a query, sees a loading spinner, and receives ranked product cards
@@ -28,16 +28,15 @@ A user types a query, sees a loading spinner, and receives ranked product cards
 ```
 .
 ├── Dockerfile               # FastAPI backend image
-├── docker-compose.yml       # local run/test of the backend
+├── Dockerfile.streamlit     # Streamlit frontend image
+├── Docker-compose.yml       # local run of both services
 ├── .dockerignore
 ├── .gitignore
 ├── requirements-api.txt     # backend deps (used by Docker)
 ├── requirements.txt         # Streamlit deps (used by Streamlit Cloud)
 ├── streamlit_app.py         # Streamlit wrapper
-├── index.html (+ style.css, script.js)   # your EXISTING front-end (root, or frontend/, docs/, public/ ...)
-├── .streamlit/
-│   └── secrets.toml.example
-├── main.py                  # your existing FastAPI app (not included here)
+├── index.html (+ style.css, app.js)      # existing front-end (also embedded as an option)
+├── app/main.py              # FastAPI app
 └── README.md
 ```
 
@@ -48,54 +47,30 @@ A user types a query, sees a loading spinner, and receives ranked product cards
 - Python 3.10+
 - Git
 
-### 1. Backend in Docker
-1. Make sure `main.py` exposes `app = FastAPI()` with a `/search?q=...` endpoint.
-   If your file or object has another name, edit the last line of the `Dockerfile`.
-2. Add every package your API imports to `requirements-api.txt`.
-3. Enable CORS so a browser can call the API (needed for the Embedded UI):
-
-   ```python
-   import os
-   from fastapi.middleware.cors import CORSMiddleware
-
-   origins = os.getenv("ALLOWED_ORIGINS", "*").split(",")
-   app.add_middleware(
-       CORSMiddleware,
-       allow_origins=origins,
-       allow_methods=["GET"],
-       allow_headers=["*"],
-   )
-   ```
-4. Build and start:
-
-   ```bash
-   docker compose up --build
-   ```
-5. Test:
-
-   ```bash
-   curl "http://localhost:8000/search?q=headphones"
-   ```
-   Interactive docs: http://localhost:8000/docs
-
-   Stop with `Ctrl+C`, or `docker compose down`.
-
-### 2. Streamlit app locally
+### Run the backend and Streamlit locally
 ```bash
-python -m venv .venv
-# Windows: .venv\Scripts\activate      macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-cp .streamlit/secrets.toml.example .streamlit/secrets.toml   # Windows: copy ...
-streamlit run streamlit_app.py
+docker compose -f Docker-compose.yml up --build
 ```
-Open http://localhost:8501. Search a query in both interface modes (sidebar).
+Compose starts the FastAPI backend and Streamlit together. Open http://localhost:8501;
+the native Streamlit UI is selected by default and calls the backend over the Compose
+network. The API is also available at http://localhost:8000/docs. To test the optional
+embedded HTML interface, select it in the sidebar; its browser requests use the published
+`localhost:8000` endpoint and the backend allows the local Streamlit origin.
+
+Stop both services with `Ctrl+C`, or run `docker compose -f Docker-compose.yml down`.
+
+To run Streamlit directly on your machine, install `requirements.txt` and start the API
+separately (for example with `docker compose -f Docker-compose.yml up --build api`), then
+run `streamlit run streamlit_app.py`.
+The default `API_URL` is `http://localhost:8000`; set `API_URL` to the backend base URL
+when the backend is hosted elsewhere.
 
 ### How the existing front-end is embedded
 `streamlit_app.py` looks for your `index.html` in the repo root, then in `frontend/`, `docs/`,
 `public/`, `static/`, `web/` and `src/` (or the folder named by `FRONTEND_DIR`). It inlines the
 page's local `.css`/`.js` files and redirects the page's API calls (`fetch`/`XMLHttpRequest`
 to `http://localhost:8000`, to a relative path such as `/search`, or to any address listed in
-`FRONTEND_API_BASES`) to the `API_URL` secret. **You do not need to edit your front-end files.**
+`FRONTEND_API_BASES`) to the `BROWSER_API_URL` setting (falling back to `API_URL`). **You do not need to edit your front-end files.**
 
 Limits: it works for plain HTML/CSS/vanilla JS. A React/Vite build, or JS using `type="module"`
 imports, cannot be inlined; use the **Native Streamlit UI** in that case (or host the build elsewhere).
@@ -126,7 +101,7 @@ Example with **Render** (free web service; it sleeps when idle, so the first req
 2. Connect your GitHub repo; Render detects the `Dockerfile` (Runtime: **Docker**).
 3. Choose the **Free** instance type and deploy.
 4. Add an environment variable `ALLOWED_ORIGINS` = your Streamlit URL
-   (add it after Step 3; use `*` temporarily while testing).
+   (for example `https://your-app.streamlit.app`).
 5. Copy the public URL, e.g. `https://voltmart-api.onrender.com`, and check `/docs` works.
 
 Free-tier terms (card requirements, limits) change; if Render does not suit you,
@@ -139,6 +114,7 @@ Fly.io or a Hugging Face Docker Space follow the same idea. Check their current 
    ```toml
    API_URL = "https://voltmart-api.onrender.com"
    ```
+   `BROWSER_API_URL` may also be set to this URL when using the embedded interface.
 4. Click **Deploy**. Every `git push` to `main` redeploys automatically.
 5. Put your public URL here: `https://<your-app>.streamlit.app`
 

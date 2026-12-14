@@ -143,12 +143,13 @@ def build_embedded_html(front_dir: Path, api_url: str) -> str:
 
 
 API_URL = get_api_url()
+BROWSER_API_URL = get_setting("BROWSER_API_URL", API_URL)
 
 st.title("🔎 VoltMart Product Search")
 
 with st.sidebar:
     st.header("Settings")
-    mode = st.radio("Interface", ["Embedded UI (HTML/JS)", "Native Streamlit UI"])
+    mode = st.radio("Interface", ["Native Streamlit UI", "Embedded UI (HTML/JS)"])
     st.caption(f"API: `{API_URL}`")
 
 if mode.startswith("Embedded"):
@@ -160,7 +161,7 @@ if mode.startswith("Embedded"):
             "Meanwhile you can use the Native Streamlit UI from the sidebar."
         )
     else:
-        components.html(build_embedded_html(front_dir, API_URL), height=750, scrolling=True)
+        components.html(build_embedded_html(front_dir, BROWSER_API_URL), height=750, scrolling=True)
         st.caption(
             "The embedded page calls the API from your browser. If nothing loads, "
             "check the API is public HTTPS and that CORS allows this app's origin."

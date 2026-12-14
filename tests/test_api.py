@@ -14,6 +14,17 @@ def test_search_allows_null_origin_for_local_file_frontend(client):
     assert response.headers["access-control-allow-origin"] == "null"
 
 
+def test_search_allows_streamlit_origin(client):
+    response = client.get(
+        "/search",
+        params={"q": "noise cancelling headphones"},
+        headers={"Origin": "http://localhost:8501"},
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:8501"
+
+
 def test_search_ok(client):
     r = client.get("/search", params={"q": "noise cancelling headphones"})
     assert r.status_code == 200

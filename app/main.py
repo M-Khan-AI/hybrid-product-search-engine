@@ -1,6 +1,7 @@
 """FastAPI application. Run with: uvicorn app.main:app --reload"""
 
 from contextlib import asynccontextmanager
+import os
 from pathlib import Path
 import sys
 
@@ -49,15 +50,22 @@ def create_app(engine: SearchEngine | None = None) -> FastAPI:
     )
 
     # --- CORS: lets the browser front end call this API ---
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[
-            "null",  # Browser origin for a front end opened directly from file://
+    configured_origins = os.getenv("ALLOWED_ORIGINS")
+    allowed_origins = (
+        [origin.strip() for origin in configured_origins.split(",") if origin.strip()]
+        if configured_origins is not None
+        else [
+            "null",
             "http://localhost:8080",
             "http://127.0.0.1:8080",
-            "http://127.0.0.1:5500",             # VS Code Go Live
-            # "https://YOUR-USERNAME.github.io", # add when you deploy to GitHub Pages
-        ],
+            "http://127.0.0.1:5500",
+            "http://localhost:8501",
+            "http://127.0.0.1:8501",
+        ]
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=allowed_origins,
         allow_methods=["GET"],
         allow_headers=["*"],
     )
